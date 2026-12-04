@@ -5,4 +5,4 @@ Create, read, update and delete orders; every order is saved in a local SQLite d
 
 ## Documentation
 
-See [`docs/Exam3_Technical_Documentation.md`](docs/Exam3_Technical_Documentation.md).
+See [`docs/CS26_Exam3_Lora_Mahinay.md`](CS26_Exam3_Lora_Mahinay.md).
