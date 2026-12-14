@@ -5,4 +5,4 @@ Create, read, update and delete orders; every order is saved in a local SQLite d
 
 ## Documentation
 
-See [`https://github.com/RexianDaleLora/BusengTop-up/blob/main/docs/CS26_Exam3_Lora_Mahinay.md`](CS26_Exam3_Lora_Mahinay.md).
+See [`./docs/CS26_Exam3_Lora_Mahinay.md`](CS26_Exam3_Lora_Mahinay.md).
