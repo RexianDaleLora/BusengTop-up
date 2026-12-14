@@ -29,14 +29,6 @@ BusengTop-up/
     └── CS26_Exam3_Lora_Mahinay.md
 ```
 
-**How to run**
-
-```text
-pip install -r requirements.txt
-python main.py              # start the app (creates topup.db on first run)
-python -m unittest -v       # run the automated tests
-```
-
 ## 2. System Overview and Objectives
 
 **The problem.** Many small top-up sellers write their sales in chats or notebooks. Because of this, prices get mixed up, buyers' account details are typed wrong, and it is hard to know the total sales.
