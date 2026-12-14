@@ -13,6 +13,30 @@
 | PyQt version | 6.12.1 |
 | Repository | https://github.com/RexianDaleLora/BusengTop-up/tree/main |
 
+**Project structure**
+
+```text
+BusengTop-up/
+├── main.py            # starts the app
+├── gui.py             # PyQt6 window (MainWindow)
+├── models.py          # OOP classes: Product, GameCredit, MobileLoad, GiftCard, Order
+├── database.py        # SQLite layer (all SQL lives here)
+├── catalog.py         # starting product data (seed)
+├── requirements.txt   # PyQt6>=6.5
+├── tests/
+│   └── test_database.py
+└── docs/
+    └── CS26_Exam3_Lora_Mahinay.md
+```
+
+**How to run**
+
+```text
+pip install -r requirements.txt
+python main.py              # start the app (creates topup.db on first run)
+python -m unittest -v       # run the automated tests
+```
+
 ## 2. System Overview and Objectives
 
 **The problem.** Many small top-up sellers write their sales in chats or notebooks. Because of this, prices get mixed up, buyers' account details are typed wrong, and it is hard to know the total sales.
@@ -221,11 +245,13 @@ CREATE TABLE IF NOT EXISTS orders (
     product_id  INTEGER NOT NULL REFERENCES products(id),
     account     TEXT    NOT NULL CHECK (length(trim(account)) > 0),
     price_paid  INTEGER NOT NULL CHECK (price_paid > 0),
-    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 ```
 
 **Why `price_paid` is separate from `products.price`:** if a product's price changes later, old sales still show the amount that was really charged.
+
+**Why `created_at` uses `localtime`:** SQLite's plain `CURRENT_TIMESTAMP` saves UTC time, so the date would be 8 hours behind in the Philippines. See section 8.4.
 
 ### 5.2 CRUD Operations and Transactions
 
@@ -303,7 +329,7 @@ The app has **one main window** (`MainWindow`). The top part is the order form a
 
 ### 8.1 Automated tests (OOP and SQLite layer)
 
-We ran the tests with `python -m unittest -v`. **Result: 12 tests ran and all 12 passed.**
+We ran the tests with `python -m unittest -v`. **Result: 14 tests ran and all 14 passed.** Tests T13 and T14 were added after the bugs found in section 8.4.
 
 | Test ID | Feature | Input / precondition | Expected result | Actual result | Status |
 |---|---|---|---|---|---|
@@ -319,6 +345,8 @@ We ran the tests with `python -m unittest -v`. **Result: 12 tests ran and all 12
 | T10 | Missing order | delete id 999 | `KeyError` | As expected | Pass |
 | T11 | Foreign key | order with product 9999 | `IntegrityError` | As expected | Pass |
 | T12 | Rollback | 2 inserts, the 2nd breaks a CHECK | `IntegrityError`; 1st insert is undone | As expected | Pass |
+| T13 | Local time | Add an order, compare `created_at` with `datetime.now()` | Difference is under 5 seconds | As expected | Pass |
+| T14 | Non-ASCII digits | `"09"` + 9 Arabic-Indic zeros | `ValueError`; nothing saved | As expected | Pass |
 
 Output from our test run:
 
@@ -335,20 +363,24 @@ test_T09_no_product_selected (tests.test_database.TopUpTests.test_T09_no_product
 test_T10_delete_missing_order (tests.test_database.TopUpTests.test_T10_delete_missing_order) ... ok
 test_T11_foreign_key_enforced (tests.test_database.TopUpTests.test_T11_foreign_key_enforced) ... ok
 test_T12_rollback_on_failure (tests.test_database.TopUpTests.test_T12_rollback_on_failure) ... ok
+test_T13_created_at_uses_local_time (tests.test_database.TopUpTests.test_T13_created_at_uses_local_time) ... ok
+test_T14_non_ascii_digits_rejected (tests.test_database.TopUpTests.test_T14_non_ascii_digits_rejected) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 0.016s
+Ran 14 tests in 0.010s
+
+OK
 ```
 
 ### 8.2 Manual GUI tests
 
 | Test ID | Feature | Input / precondition | Expected result | Actual result | Status | Evidence |
 |---|---|---|---|---|---|---|
-| G01 | Add order | Game credits, 50 Gems, `Player_01`, click Add | A new row appears; total sales is 44; info box shows |
-| G02 | Invalid input | Mobile load, P50 load, `12345`, click Add | Warning box shows; no new row |
-| G03 | Update | Click a row, change the amount, click Update | The row's price changes; totals update |update_delete.png` |
-| G04 | Delete | Click a row, click Delete, choose Yes | The row is removed |
-| G05 | Persistence | Add an order, close the app, open it again | The order is still in the table |
+| G01 | Add order | Game credits, 50 Gems, `Player_01`, click Add | A new row appears; total sales is 44; info box shows | As expected | Pass | `screenshots/G01_add_order.png` |
+| G02 | Invalid input | Mobile load, P50 load, `12345`, click Add | Warning box shows; no new row | As expected | Pass | `screenshots/G02_invalid_input.png` |
+| G03 | Update | Click a row, change the amount, click Update | The row's price changes; totals update | As expected | Pass | `screenshots/G03_update.png` |
+| G04 | Delete | Click a row, click Delete, choose Yes | The row is removed | As expected | Pass | `screenshots/G04_delete.png` |
+| G05 | Persistence | Add an order, close the app, open it again | The order is still in the table | As expected | Pass | `screenshots/G05_persistence.png` |
 
 ### 8.3 Verification investigation
 
@@ -365,28 +397,32 @@ Ran 12 tests in 0.016s
 **Symptom.** After adding an order, the Date column in the table showed a time 8 hours earlier than the real time on our computer.
 
 **What we checked.**
+
 1. We looked at the `orders` table schema. The `created_at` column used `DEFAULT CURRENT_TIMESTAMP`.
 2. We read the SQLite documentation. `CURRENT_TIMESTAMP` gives UTC time, not local time.
 3. We ran a small script that saves an order and prints `created_at` next to `datetime.now()`.
 
 **Evidence (before the fix).**
-​```text
+
+```text
 Date saved in orders.created_at : 2026-12-04 14:53:46
 Real local time on this computer: 2026-12-04 22:53:46
-​```
+```
 
 **Cause.** SQLite saved the time in UTC. The Philippines is UTC+8, so the saved time was 8 hours behind.
 
 **Fix.** We changed the column default in `database.py` to `DEFAULT (datetime('now', 'localtime'))`. We also deleted the old `topup.db`, because SQLite keeps the old table design if the table already exists.
 
 **Retest.** Both times now match:
-​```text
+
+```text
 Date saved in orders.created_at : 2026-12-04 22:53:53
 Real local time on this computer: 2026-12-04 22:53:53
-​```
-We added test **T13** so this bug cannot come back. All 14 tests pass.
+```
 
-**A second problem found in the same check.** `MobileLoad` used `\d` in its regex. In Python, `\d` also matches digits from other scripts, so `09` followed by nine Arabic-Indic digits was accepted. We changed it to `[0-9]` and added test **T14**. The fake number is now rejected.
+We added test **T13** so this bug cannot come back.
+
+**A second problem found in the same check.** `MobileLoad` used `\d` in its regex. In Python, `\d` also matches digits from other scripts, so `09` followed by nine Arabic-Indic digits was accepted. We changed it to `[0-9]` in `models.py` and added test **T14**. T14 fails with the old `\d` pattern and passes with `[0-9]`, and the fake number is now rejected. After both fixes, all 14 tests pass.
 
 ## 9. Conclusion and Limitations
 
